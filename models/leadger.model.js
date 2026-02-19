@@ -1,5 +1,4 @@
 const mongoose = require("mongoose");
-const accountModel = require("./account.model");
 
 const ledgerSchema = new mongoose.Schema({
   accountId: {
@@ -38,4 +37,4 @@ ledgerSchema.pre("updateOne", preventLeadgerModification);
 ledgerSchema.pre("deleteOne", preventLeadgerModification);
 ledgerSchema.pre("deleteMany", preventLeadgerModification);
 
-module.exports = mongoose.model("Ledger", ledgerSchema);
+module.exports = mongoose.model("Leadger", ledgerSchema);

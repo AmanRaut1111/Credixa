@@ -45,8 +45,6 @@ userSchema.pre("save", async function () {
 });
 
 userSchema.methods.comparePassword = async function (passsword) {
-  console.log(this.passsword, passsword);
-
   return await bcrypt.compare(passsword, this.password);
 };
 

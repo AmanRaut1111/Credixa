@@ -1,4 +1,5 @@
 const accountModel = require("../models/account.model");
+const mongoose = require("mongoose");
 
 const creatreAccountController = async (req, res) => {
   try {
@@ -53,32 +54,43 @@ const getUserAccounContController = async (req, res) => {
 const getAccountBalanceController = async (req, res) => {
   try {
     const { accountId } = req.params;
+    const userId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(accountId)) {
+      return res.status(400).json({
+        statusCode: 400,
+        message: "Invalid account id",
+        status: false,
+      });
+    }
+
     const account = await accountModel.findOne({
       _id: accountId,
-      userId: req.user._id,
+      userId,
     });
+
     if (!account) {
       return res.status(404).json({
         statusCode: 404,
         message: "Account not found",
-        status: "false",
+        status: false,
       });
     }
 
-    const balace = await account.getBalance();
-    res.status(200).json({
+    const balance = await account.getBalance();
+
+    return res.status(200).json({
       statusCode: 200,
-      message: "Account balance fetched successfully...!",
-      status: "true",
-      data: { balance: balace },
+      message: "Account balance fetched successfully",
+      status: true,
+      data: { balance },
     });
   } catch (error) {
-    console.log(error);
-
-    res.status(500).json({
+    console.error(error);
+    return res.status(500).json({
       statusCode: 500,
       message: "Internal Server Error",
-      status: "false",
+      status: false,
     });
   }
 };

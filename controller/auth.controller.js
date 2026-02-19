@@ -1,4 +1,5 @@
 const userModel = require("../models/user.model");
+const tokenBlacklistModel = require("../models/blackList.model");
 const jwt = require("jsonwebtoken");
 const sendEmail = require("../services/sendEmail");
 
@@ -97,7 +98,34 @@ const userLoginController = async (req, res) => {
   }
 };
 
+const userLogoutController = async (req, res) => {
+  const token = req.cookies.token || req.headers.authorization?.split(" ")[1];
+  if (!token) {
+    return res
+      .status(401)
+      .json({ message: "Unauthorized", status: "false", statusCode: 401 });
+  }
+  try {
+    await tokenBlacklistModel.create({ token });
+    res.clearCookie("token");
+
+    res.status(200).json({
+      statusCode: 200,
+      message: "User logged out successfully...!",
+      status: "true",
+    });
+  } catch (error) {
+    res.status(500).json({
+      statusCode: 500,
+      message: "Internal Server Error",
+      status: "false",
+    });
+    console.log(error);
+  }
+};
+
 module.exports = {
   userRegisterController,
   userLoginController,
+  userLogoutController,
 };

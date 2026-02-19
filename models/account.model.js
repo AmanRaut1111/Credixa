@@ -32,21 +32,15 @@ accountSchema.index({ userId: 1, status: 1 });
 
 accountSchema.methods.getBalance = async function () {
   const result = await Ledger.aggregate([
-    {
-      $match: { accountId: this._id },
-    },
+    { $match: { accountId: this._id } },
     {
       $group: {
         _id: null,
         totalDebit: {
-          $sum: {
-            $cond: [{ $eq: ["$type", "DEBIT"] }, "$amount", 0],
-          },
+          $sum: { $cond: [{ $eq: ["$type", "DEBIT"] }, "$amount", 0] },
         },
         totalCredit: {
-          $sum: {
-            $cond: [{ $eq: ["$type", "CREDIT"] }, "$amount", 0],
-          },
+          $sum: { $cond: [{ $eq: ["$type", "CREDIT"] }, "$amount", 0] },
         },
       },
     },
@@ -58,11 +52,7 @@ accountSchema.methods.getBalance = async function () {
     },
   ]);
 
-  if (result.length) {
-    return result[0].balance;
-  }
-
-  return result[0].balance || 0;
+  return result.length ? result[0].balance : 0;
 };
 
 module.exports = mongoose.model("Account", accountSchema);

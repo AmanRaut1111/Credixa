@@ -5,16 +5,20 @@ const ledgerModel = require("../models/leadger.model");
 const mongoose = require("mongoose");
 
 const createTransactionController = async (req, res) => {
+  const session = await mongoose.startSession();
+
   try {
     const { idempotencyKey, fromAccountId, toAccountId, amount } = req.body;
 
     if (!idempotencyKey || !fromAccountId || !toAccountId || !amount) {
-      return res.status(400).json({ message: "Missing required fields" });
+      return res.status(400).json({
+        message: "Missing required fields",
+        status: "false",
+        statusCode: 400,
+      });
     }
 
-    const fromuseraccount = await accountModel.findOne({
-      _id: fromAccountId,
-    });
+    const fromuseraccount = await accountModel.findOne({ _id: fromAccountId });
     const toUserAccount = await accountModel.findOne({ _id: toAccountId });
 
     if (!fromuseraccount || !toUserAccount) {
@@ -26,83 +30,73 @@ const createTransactionController = async (req, res) => {
     });
 
     if (isTransactionAlreadyExists) {
-      if (isTransactionAlreadyExists.status === "COMPLETED") {
-        return res
-          .status(200)
-          .json({ message: "Transaction already completed" });
-      }
+      return res.status(409).json({
+        message: "Transaction with the same idempotency key already exists",
+        status: "false",
+        statusCode: 409,
+      });
+    }
 
-      if (isTransactionAlreadyExists.status === "PENDING") {
-        return res.status(200).json({ message: "Transaction is pending" });
-      }
-      if (isTransactionAlreadyExists.status === "FAILED") {
-        return res.status(200).json({ message: "Transaction already failed" });
-      }
+    /* ================= START TRANSACTION ================= */
 
-      if (isTransactionAlreadyExists.status === "REVERSED") {
-        return res
-          .status(200)
-          .json({ message: "Transaction already reversed" });
-      }
+    await session.startTransaction();
 
-      if (
-        fromuseraccount.status !== "ACTIVE" ||
-        toUserAccount.status !== "ACTIVE"
-      ) {
-        return res
-          .status(400)
-          .json({ message: "Both accounts must be active for transaction" });
-      }
-
-      const fromAccountBalance = await fromuseraccount.getBalance();
-      if (fromAccountBalance < amount) {
-        return res
-          .status(400)
-          .json({ message: "Insufficient balance in from account" });
-      }
-
-      const session = await mongoose.startSession();
-      session.startTransaction();
-
-      const transaction = await transaction.create(
-        {
-          fromAccountId,
-          toAccountId,
-          amount,
-          idempotencyKey,
-          status: "PENDING",
-        },
-        { session },
-      );
-      const debitLedgerEntry = await ledgerModel.create(
-        {
-          accountId: fromAccountId,
-          amount,
-          transaction: transaction._id,
-          type: "DEBIT",
-        },
+    try {
+      /* ===== CREATE TRANSACTION (FIXED) ===== */
+      const txnArr = await transactionModel.create(
+        [
+          {
+            fromAccountId,
+            toAccountId,
+            amount,
+            idempotencyKey,
+            status: "PENDING",
+          },
+        ],
         { session },
       );
 
-      const creditLedgerEntry = await ledgerModel.create(
-        {
-          accountId: toAccountId,
-          amount,
-          transaction: transaction._id,
-          type: "CREDIT",
-        },
+      const transaction = txnArr[0];
+
+      /* ===== LEDGER ENTRIES ===== */
+      await ledgerModel.create(
+        [
+          {
+            accountId: fromAccountId,
+            amount,
+            transaction: transaction._id,
+            type: "DEBIT",
+          },
+        ],
         { session },
       );
+
+      await ledgerModel.create(
+        [
+          {
+            accountId: toAccountId,
+            amount,
+            transaction: transaction._id,
+            type: "CREDIT",
+          },
+        ],
+        { session },
+      );
+
+      /* ===== COMPLETE TRANSACTION ===== */
       transaction.status = "COMPLETED";
       await transaction.save({ session });
+
       await session.commitTransaction();
-      session.endSession();
 
       res.status(201).json({
         statusCode: 201,
         message: "Transaction completed successfully...!",
         status: "true",
       });
+    } catch (err) {
+      await session.abortTransaction();
+      throw err;
     }
   } catch (error) {
     console.log(error);
@@ -111,6 +105,8 @@ const createTransactionController = async (req, res) => {
       message: "Internal Server Error",
       status: "false",
     });
+  } finally {
+    session.endSession();
   }
 };
 

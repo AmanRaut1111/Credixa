@@ -1,4 +1,5 @@
 const userModel = require("../models/user.model");
+const tokenBlacklistModel = require("../models/blackList.model");
 const jwt = require("jsonwebtoken");
 
 const authMiddleware = async (req, res, next) => {
@@ -10,9 +11,14 @@ const authMiddleware = async (req, res, next) => {
         .json({ message: "Unauthorized", status: "false", statusCode: 401 });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
+    const isBlackListeToken = await tokenBlacklistModel.findOne({ token });
+    if (isBlackListeToken) {
+      return res
+        .status(401)
+        .json({ message: "Unauthorized: please Try Again.." });
+    }
 
-    console.log(decoded);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
 
     const user = await userModel.findById(decoded.userId);
     if (!user) {
